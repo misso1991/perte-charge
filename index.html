@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Calculateur Perte de Charge</title>
+
+<!-- ═══════════════════════════════════════════
+     PWA — Progressive Web App
+═══════════════════════════════════════════ -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#00d4ff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PerteCharge">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="description" content="Calculateur hydraulique : Darcy-Weisbach, Hazen-Williams, Manning, PE ISO 4427">
+
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0a0e17; --panel:#0f1624; --border:#1e2d4a;
+    --accent:#00d4ff; --accent2:#ff6b35; --green:#00ff9d;
+    --yellow:#ffd166; --text:#c8daf0; --dim:#4a6080;
+    --glow:0 0 20px rgba(0,212,255,0.3);
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:var(--bg);color:var(--text);font-family:'Barlow Condensed',sans-serif;min-height:100vh;overflow-x:hidden;}
+  body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,212,255,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,0.03) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0;}
+  .container{max-width:960px;margin:0 auto;padding:40px 20px;position:relative;z-index:1;}
+
+  header{text-align:center;margin-bottom:36px;animation:fadeDown 0.6s ease;}
+  header .label{font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:4px;color:var(--accent);text-transform:uppercase;margin-bottom:8px;}
+  header h1{font-size:clamp(26px,5vw,46px);font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#fff;text-shadow:0 0 30px rgba(0,212,255,0.4);}
+  header p{margin-top:8px;color:var(--dim);font-size:14px;font-weight:300;letter-spacing:1px;}
+
+  .method-master{background:var(--panel);border:1px solid var(--border);border-top:2px solid var(--accent);padding:20px;margin-bottom:20px;animation:fadeUp 0.5s ease 0.05s both;}
+  .mlabel{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--dim);margin-bottom:14px;}
+  .method-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
+  .mtab{flex:1;min-width:150px;background:transparent;border:1px solid var(--border);color:var(--dim);padding:12px 14px;font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:1px;cursor:pointer;transition:all 0.2s;text-align:left;text-transform:uppercase;}
+  .mtab .mn{display:block;color:var(--text);font-size:14px;margin-bottom:4px;}
+  .mtab .md{display:block;font-size:10px;color:var(--dim);line-height:1.4;}
+  .mtab.active{background:rgba(0,212,255,0.1);border-color:var(--accent);}
+  .mtab.active .mn{color:var(--accent);}
+  .mtab:hover:not(.active){border-color:rgba(0,212,255,0.3);}
+  .formula-display{background:rgba(0,0,0,0.3);border-left:3px solid var(--accent);padding:12px 16px;font-family:'Share Tech Mono',monospace;font-size:13px;color:var(--accent);}
+  .fdesc{font-size:10px;color:var(--dim);margin-top:4px;}
+
+  .sub-method{background:rgba(0,0,0,0.2);border:1px solid var(--border);padding:14px 18px;margin-bottom:16px;}
+  .sub-label{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:2px;color:var(--dim);text-transform:uppercase;margin-bottom:10px;}
+  .sub-btns{display:flex;gap:8px;flex-wrap:wrap;}
+  .sub-btn{background:transparent;border:1px solid var(--border);color:var(--dim);padding:6px 14px;font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:1px;cursor:pointer;transition:all 0.2s;text-transform:uppercase;}
+  .sub-btn.active{background:rgba(0,212,255,0.08);border-color:var(--accent);color:var(--accent);}
+  .sub-btn:hover:not(.active){border-color:rgba(200,218,240,0.3);color:var(--text);}
+
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;animation:fadeUp 0.6s ease 0.15s both;}
+  @media(max-width:600px){.grid{grid-template-columns:1fr;}}
+  .field{background:var(--panel);border:1px solid var(--border);padding:16px;position:relative;transition:border-color 0.2s;}
+  .field:hover{border-color:rgba(0,212,255,0.35);}
+  .field:focus-within{border-color:var(--accent);box-shadow:var(--glow);}
+  .field label{display:block;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--dim);margin-bottom:8px;font-family:'Share Tech Mono',monospace;}
+  .field-row{display:flex;align-items:center;gap:8px;}
+  .field input,.field select{flex:1;background:transparent;border:none;outline:none;color:#fff;font-family:'Share Tech Mono',monospace;font-size:20px;width:100%;}
+  .field select{font-size:14px;cursor:pointer;}
+  .field select option{background:var(--bg);}
+  .unit{font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--accent);white-space:nowrap;}
+  .info{font-size:10px;color:var(--dim);margin-top:6px;font-family:'Share Tech Mono',monospace;}
+
+  /* PE */
+  .pe-section{background:var(--panel);border:1px solid var(--border);margin-bottom:20px;overflow:hidden;animation:fadeUp 0.6s ease 0.2s both;}
+  .pe-header{display:flex;align-items:center;gap:12px;padding:14px 18px;cursor:pointer;user-select:none;transition:background 0.2s;}
+  .pe-header:hover{background:rgba(0,212,255,0.04);}
+  .pe-icon{font-size:10px;color:var(--accent);transition:transform 0.3s;}
+  .pe-icon.open{transform:rotate(90deg);}
+  .pe-title{font-family:'Share Tech Mono',monospace;font-size:12px;letter-spacing:2px;color:var(--text);flex:1;}
+  .pe-badge{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:2px;color:var(--accent);border:1px solid var(--accent);padding:3px 10px;text-transform:uppercase;}
+  .pe-body-inner{border-top:1px solid var(--border);padding:20px;}
+
+  .pn-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:8px;margin-top:10px;}
+  .pn-btn{background:transparent;border:1px solid var(--border);color:var(--dim);padding:8px 4px;font-family:'Share Tech Mono',monospace;font-size:12px;cursor:pointer;transition:all 0.2s;text-align:center;}
+  .pn-btn.active{background:rgba(255,107,53,0.12);border-color:var(--accent2);color:var(--accent2);font-weight:700;}
+  .pn-btn:hover:not(.active){border-color:rgba(200,218,240,0.3);color:var(--text);}
+
+  .pe-results-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:14px;}
+  .pe-res{background:rgba(0,0,0,0.2);border:1px solid var(--border);padding:12px;}
+  .pe-res-label{font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:1px;color:var(--dim);text-transform:uppercase;margin-bottom:6px;}
+  .pe-res-val{font-family:'Share Tech Mono',monospace;font-size:20px;color:#fff;}
+  .v-accent{color:var(--accent);} .v-green{color:var(--green);} .v-orange{color:var(--accent2);} .v-yellow{color:var(--yellow);}
+
+  .regime-bar{background:var(--panel);border:1px solid var(--border);padding:14px 18px;margin-bottom:16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;animation:fadeUp 0.6s ease 0.28s both;}
+  .regime-label{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--dim);letter-spacing:2px;text-transform:uppercase;}
+  .re-value{font-family:'Share Tech Mono',monospace;font-size:18px;color:#fff;}
+  .badge{padding:3px 10px;font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:2px;text-transform:uppercase;border:1px solid;}
+  .badge.laminaire{color:var(--green);border-color:var(--green);background:rgba(0,255,157,0.07);}
+  .badge.transitoire{color:var(--accent2);border-color:var(--accent2);background:rgba(255,107,53,0.07);}
+  .badge.turbulent{color:#ff4466;border-color:#ff4466;background:rgba(255,68,102,0.07);}
+  .badge.na{color:var(--dim);border-color:var(--dim);}
+
+  .results{background:var(--panel);border:1px solid var(--border);border-top:2px solid var(--accent);padding:26px;animation:fadeUp 0.6s ease 0.35s both;}
+  .results-title{font-size:10px;letter-spacing:4px;text-transform:uppercase;color:var(--dim);font-family:'Share Tech Mono',monospace;margin-bottom:20px;}
+  .results-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-bottom:20px;}
+  .result-card{border:1px solid var(--border);padding:16px;position:relative;overflow:hidden;}
+  .result-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--accent);transform:scaleX(0);transition:transform 0.4s ease;transform-origin:left;}
+  .result-card.hl::before{transform:scaleX(1);}
+  .result-card.hl{border-color:rgba(0,212,255,0.25);}
+  .result-name{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--dim);font-family:'Share Tech Mono',monospace;margin-bottom:8px;}
+  .result-val{font-family:'Share Tech Mono',monospace;font-size:22px;color:#fff;line-height:1;}
+  .result-val.accent{color:var(--accent);text-shadow:0 0 16px rgba(0,212,255,0.4);}
+  .result-val.green{color:var(--green);}
+  .result-unit{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--dim);margin-top:4px;}
+  .warning{border:1px solid var(--accent2);background:rgba(255,107,53,0.07);padding:10px 14px;font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--accent2);margin-top:10px;display:none;}
+  .loss-visual{margin-top:20px;border-top:1px solid var(--border);padding-top:16px;}
+  .loss-visual-label{font-size:9px;letter-spacing:2px;color:var(--dim);font-family:'Share Tech Mono',monospace;text-transform:uppercase;margin-bottom:8px;}
+  .bar-track{background:rgba(255,255,255,0.04);height:6px;position:relative;overflow:hidden;}
+  .bar-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));width:0%;transition:width 0.6s cubic-bezier(0.4,0,0.2,1);position:relative;}
+  .bar-fill::after{content:'';position:absolute;right:0;top:0;bottom:0;width:3px;background:#fff;box-shadow:0 0 8px #fff;}
+  .bar-labels{display:flex;justify-content:space-between;margin-top:5px;font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--dim);}
+
+  .pipe-diagram{margin:0 0 20px;text-align:center;animation:fadeUp 0.5s ease 0.1s both;}
+  .pipe-svg{width:100%;max-width:540px;height:68px;}
+
+  @keyframes fadeDown{from{opacity:0;transform:translateY(-20px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+</style>
+</head>
+<body>
+<div class="container">
+
+<header>
+  <div class="label">// Hydraulique — Outil de calcul v2.0</div>
+  <h1>Perte de Charge</h1>
+  <p>Darcy-Weisbach · Hazen-Williams · Manning · Polyéthylène ISO 4427</p>
+</header>
+
+<!-- MÉTHODE PRINCIPALE -->
+<div class="method-master">
+  <div class="mlabel">// Méthode de calcul de la perte de charge</div>
+  <div class="method-tabs">
+    <button class="mtab active" onclick="setMainMethod('darcy')" id="tab-darcy">
+      <span class="mn">Darcy-Weisbach</span>
+      <span class="md">Méthode universelle · facteur de friction f<br>Valide tous régimes · précision maximale</span>
+    </button>
+    <button class="mtab" onclick="setMainMethod('hazen')" id="tab-hazen">
+      <span class="mn">Hazen-Williams</span>
+      <span class="md">Eau sous pression · coeff. C empirique<br>Turbulent uniquement · très utilisé en AEP</span>
+    </button>
+    <button class="mtab" onclick="setMainMethod('manning')" id="tab-manning">
+      <span class="mn">Manning-Strickler</span>
+      <span class="md">Coeff. n (Manning) ou K (Strickler)<br>Conduite pleine · écoulement gravitaire</span>
+    </button>
+  </div>
+  <div class="formula-display">
+    <div id="formula-text">Δh = f · (L/D) · V²/(2g)</div>
+    <div class="fdesc" id="formula-desc">f = facteur de friction Darcy | Re = ρVD/μ | V = Q/A</div>
+  </div>
+</div>
+
+<!-- Sous-méthode friction Darcy -->
+<div class="sub-method" id="sub-darcy">
+  <div class="sub-label">Corrélation du facteur de friction f (Darcy)</div>
+  <div class="sub-btns">
+    <button class="sub-btn active" onclick="setFriction('colebrook')" id="btn-colebrook">Colebrook-White</button>
+    <button class="sub-btn" onclick="setFriction('swamee')" id="btn-swamee">Swamee-Jain</button>
+    <button class="sub-btn" onclick="setFriction('haaland')" id="btn-haaland">Haaland</button>
+    <button class="sub-btn" onclick="setFriction('blasius')" id="btn-blasius">Blasius</button>
+  </div>
+</div>
+
+<!-- Pipe diagram -->
+<div class="pipe-diagram">
+  <svg class="pipe-svg" viewBox="0 0 540 68" fill="none">
+    <defs>
+      <linearGradient id="fl" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#00d4ff" stop-opacity="0.5"/>
+        <stop offset="100%" stop-color="#ff6b35" stop-opacity="0.5"/>
+      </linearGradient>
+    </defs>
+    <rect x="10" y="12" width="520" height="44" rx="3" fill="rgba(30,45,74,0.5)" stroke="#1e2d4a" stroke-width="1"/>
+    <rect x="10" y="12" width="520" height="6" fill="rgba(0,212,255,0.07)"/>
+    <rect x="10" y="50" width="520" height="6" fill="rgba(0,212,255,0.07)"/>
+    <polygon points="68,34 52,28 52,40" fill="url(#fl)" opacity="0.8"/>
+    <polygon points="188,34 172,28 172,40" fill="url(#fl)" opacity="0.8"/>
+    <polygon points="308,34 292,28 292,40" fill="url(#fl)" opacity="0.8"/>
+    <polygon points="428,34 412,28 412,40" fill="url(#fl)" opacity="0.8"/>
+    <polygon points="528,34 512,28 512,40" fill="url(#fl)" opacity="0.8"/>
+    <text x="14" y="10" fill="#4a6080" font-family="'Share Tech Mono',monospace" font-size="8">P1 (entrée)</text>
+    <text x="390" y="10" fill="#ff6b35" font-family="'Share Tech Mono',monospace" font-size="8">P2 — pression réduite de ΔP</text>
+    <text x="265" y="66" fill="#4a6080" font-family="'Share Tech Mono',monospace" font-size="8" text-anchor="middle">L — longueur</text>
+  </svg>
+</div>
+
+<!-- PARAMÈTRES -->
+<div class="grid">
+  <div class="field">
+    <label>Débit volumique (Q)</label>
+    <div class="field-row">
+      <input type="number" id="debit" value="10" min="0" step="0.1" oninput="calculate()">
+      <span class="unit">L/s</span>
+    </div>
+  </div>
+  <div class="field">
+    <label>Diamètre intérieur (Di)</label>
+    <div class="field-row">
+      <input type="number" id="diametre" value="100" min="1" step="0.1" oninput="calculate()">
+      <span class="unit">mm</span>
+    </div>
+    <div class="info" id="di-source">Saisie manuelle</div>
+  </div>
+  <div class="field">
+    <label>Longueur de la conduite (L)</label>
+    <div class="field-row">
+      <input type="number" id="longueur" value="100" min="0" step="1" oninput="calculate()">
+      <span class="unit">m</span>
+    </div>
+  </div>
+  <div class="field">
+    <label>Fluide</label>
+    <div class="field-row">
+      <select id="fluide" onchange="updateFluide()">
+        <option value="eau_20">Eau — 20°C</option>
+        <option value="eau_10">Eau — 10°C</option>
+        <option value="eau_50">Eau — 50°C</option>
+        <option value="huile">Huile hydraulique</option>
+        <option value="custom">Personnalisé</option>
+      </select>
+    </div>
+    <div class="info" id="fluide-info">ρ = 998 kg/m³ · ν = 1.004×10⁻⁶ m²/s</div>
+  </div>
+  <div class="field" id="rho-field" style="display:none">
+    <label>Masse volumique (ρ)</label>
+    <div class="field-row">
+      <input type="number" id="rho" value="998" oninput="calculate()">
+      <span class="unit">kg/m³</span>
+    </div>
+  </div>
+  <div class="field" id="nu-field" style="display:none">
+    <label>Viscosité cinématique (ν)</label>
+    <div class="field-row">
+      <input type="number" id="nu" value="1.004" step="0.001" oninput="calculate()">
+      <span class="unit">×10⁻⁶ m²/s</span>
+    </div>
+  </div>
+</div>
+
+<!-- Rugosité (Darcy) -->
+<div id="roughness-section" style="margin-bottom:16px;">
+  <div class="grid" style="animation:none;margin-bottom:0;">
+    <div class="field">
+      <label>Rugosité absolue (ε)</label>
+      <div class="field-row">
+        <input type="number" id="rugosite" value="0.007" step="0.001" min="0" oninput="calculate()">
+        <span class="unit">mm</span>
+      </div>
+    </div>
+    <div class="field">
+      <label>Matériau (préréglage ε)</label>
+      <div class="field-row">
+        <select onchange="setRug(this.value)">
+          <option value="0.007" selected>Polyéthylène (PE)</option>
+          <option value="0.003">PVC / Polypropylène</option>
+          <option value="0.05">Acier commercial</option>
+          <option value="0.046">Acier galvanisé</option>
+          <option value="0.0015">Cuivre / Laiton</option>
+          <option value="0.25">Fonte</option>
+          <option value="1.0">Béton lisse</option>
+          <option value="3.0">Béton rugueux</option>
+          <option value="0.9">Brique</option>
+        </select>
+      </div>
+      <div class="info">PE: 0.007 · PVC: 0.003 · Acier: 0.05 mm</div>
+    </div>
+  </div>
+</div>
+
+<!-- Hazen-Williams C -->
+<div id="hw-section" style="display:none;margin-bottom:16px;">
+  <div class="grid" style="animation:none;margin-bottom:0;">
+    <div class="field">
+      <label>Coefficient Hazen-Williams (C)</label>
+      <div class="field-row">
+        <input type="number" id="hw-c" value="150" min="1" max="200" step="1" oninput="calculate()">
+      </div>
+      <div class="info">PE neuf: 150 · PVC: 145 · Acier: 120 · Fonte: 100</div>
+    </div>
+    <div class="field">
+      <label>Matériau (préréglage C)</label>
+      <div class="field-row">
+        <select onchange="document.getElementById('hw-c').value=this.value;calculate()">
+          <option value="150">Polyéthylène (PE) neuf</option>
+          <option value="145">PVC / Plastique</option>
+          <option value="140">Cuivre / Laiton</option>
+          <option value="130">Acier inoxydable</option>
+          <option value="120">Acier commercial</option>
+          <option value="110">Acier galvanisé</option>
+          <option value="100">Fonte</option>
+          <option value="95">Béton lisse</option>
+          <option value="85">Béton rugueux</option>
+        </select>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Manning n -->
+<div id="mn-section" style="display:none;margin-bottom:16px;">
+  <div class="grid" style="animation:none;margin-bottom:0;">
+    <div class="field">
+      <label>Coefficient Manning (n)</label>
+      <div class="field-row">
+        <input type="number" id="mn-n" value="0.009" min="0.001" max="0.05" step="0.001" oninput="calculate()">
+      </div>
+      <div class="info">PE: 0.009 · PVC: 0.010 · Béton: 0.013 · Fonte: 0.014</div>
+    </div>
+    <div class="field">
+      <label>Matériau (préréglage n)</label>
+      <div class="field-row">
+        <select onchange="document.getElementById('mn-n').value=this.value;calculate()">
+          <option value="0.009">Polyéthylène (PE)</option>
+          <option value="0.010">PVC / Polypropylène</option>
+          <option value="0.011">Acier commercial</option>
+          <option value="0.012">Acier galvanisé</option>
+          <option value="0.013">Béton lisse</option>
+          <option value="0.014">Fonte</option>
+          <option value="0.016">Béton rugueux</option>
+          <option value="0.020">Brique</option>
+        </select>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SECTION PE -->
+<div class="pe-section">
+  <div class="pe-header" onclick="togglePE()">
+    <span class="pe-icon" id="pe-icon">▶</span>
+    <span class="pe-title">// Conduite Polyéthylène (PE) — ISO 4427 / EN 12201</span>
+    <span class="pe-badge" id="pe-badge">Activer</span>
+  </div>
+  <div id="pe-body" style="display:none">
+    <div class="pe-body-inner">
+      <div class="grid" style="animation:none;margin-bottom:14px;">
+        <div class="field">
+          <label>Type de PE</label>
+          <div class="field-row">
+            <select id="pe-type" onchange="updatePE()">
+              <option value="PE63">PE 63 — MRS 6.3 MPa</option>
+              <option value="PE80">PE 80 — MRS 8.0 MPa</option>
+              <option value="PE100" selected>PE 100 — MRS 10.0 MPa</option>
+              <option value="PE100RC">PE 100-RC — résistant fissuration</option>
+            </select>
+          </div>
+          <div class="info" id="pe-type-info">σ_ref = 8.0 MPa · Coeff. sécurité C = 1.25</div>
+        </div>
+        <div class="field">
+          <label>Diamètre nominal DN / OD extérieur (mm)</label>
+          <div class="field-row">
+            <select id="pe-dn" onchange="updatePE()">
+              <option value="20">DN 20</option><option value="25">DN 25</option>
+              <option value="32">DN 32</option><option value="40">DN 40</option>
+              <option value="50">DN 50</option><option value="63">DN 63</option>
+              <option value="75">DN 75</option><option value="90">DN 90</option>
+              <option value="110" selected>DN 110</option><option value="125">DN 125</option>
+              <option value="140">DN 140</option><option value="160">DN 160</option>
+              <option value="200">DN 200</option><option value="225">DN 225</option>
+              <option value="250">DN 250</option><option value="315">DN 315</option>
+              <option value="355">DN 355</option><option value="400">DN 400</option>
+              <option value="450">DN 450</option><option value="500">DN 500</option>
+              <option value="560">DN 560</option><option value="630">DN 630</option>
+            </select>
+          </div>
+          <div class="info">DN = diamètre extérieur nominal selon ISO 4427</div>
+        </div>
+      </div>
+
+      <!-- Classes de pression PN -->
+      <div class="field" style="margin-bottom:14px;">
+        <label>Classe de pression nominale (PN) — cliquer pour sélectionner</label>
+        <div class="pn-grid" id="pn-grid"></div>
+        <div class="info" id="pe-sdr-info">SDR calculé selon PN et type PE · SDR = 2σ_ref/PN + 1</div>
+      </div>
+
+      <!-- Résultats PE -->
+      <div class="pe-results-grid">
+        <div class="pe-res">
+          <div class="pe-res-label">SDR normalisé</div>
+          <div class="pe-res-val v-yellow" id="pe-sdr-val">—</div>
+        </div>
+        <div class="pe-res">
+          <div class="pe-res-label">Épaisseur paroi (e)</div>
+          <div class="pe-res-val v-accent" id="pe-e">—</div>
+        </div>
+        <div class="pe-res">
+          <div class="pe-res-label">Diamètre intérieur Di</div>
+          <div class="pe-res-val v-green" id="pe-di">—</div>
+        </div>
+        <div class="pe-res">
+          <div class="pe-res-label">Section intérieure</div>
+          <div class="pe-res-val" id="pe-area">—</div>
+        </div>
+        <div class="pe-res">
+          <div class="pe-res-label">PN admissible réel</div>
+          <div class="pe-res-val v-orange" id="pe-pn-adm">—</div>
+        </div>
+        <div class="pe-res">
+          <div class="pe-res-label">Masse linéique</div>
+          <div class="pe-res-val" id="pe-masse">—</div>
+        </div>
+      </div>
+
+      <div style="margin-top:14px;">
+        <button onclick="applyPE()" id="apply-btn" style="
+          background:rgba(0,255,157,0.1);border:1px solid var(--green);
+          color:var(--green);font-family:'Share Tech Mono',monospace;
+          font-size:11px;letter-spacing:2px;padding:10px 18px;
+          cursor:pointer;text-transform:uppercase;width:100%;transition:all 0.2s;
+        " onmouseover="this.style.background='rgba(0,255,157,0.22)'"
+           onmouseout="this.style.background='rgba(0,255,157,0.1)'">
+          ↑ Appliquer Di au calcul principal
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Reynolds -->
+<div class="regime-bar">
+  <span class="regime-label">Reynolds :</span>
+  <span class="re-value" id="re-display">—</span>
+  <span class="badge laminaire" id="badge-lam" style="display:none">Laminaire &lt; 2300</span>
+  <span class="badge transitoire" id="badge-trans" style="display:none">Transitoire</span>
+  <span class="badge turbulent" id="badge-turb" style="display:none">Turbulent</span>
+  <span class="badge na" id="badge-na" style="display:none">Re non utilisé</span>
+  <span style="margin-left:auto;font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--dim)">
+    <span id="coeff-label">f</span> = <span id="f-display">—</span>
+  </span>
+</div>
+
+<!-- Résultats -->
+<div class="results">
+  <div class="results-title">// Résultats</div>
+  <div class="results-grid">
+    <div class="result-card hl">
+      <div class="result-name">Perte de charge (Δh)</div>
+      <div class="result-val accent" id="res-dh">—</div>
+      <div class="result-unit">m colonne d'eau</div>
+    </div>
+    <div class="result-card">
+      <div class="result-name">Perte de pression (ΔP)</div>
+      <div class="result-val green" id="res-dp">—</div>
+      <div class="result-unit">kPa</div>
+    </div>
+    <div class="result-card">
+      <div class="result-name">Perte en bar</div>
+      <div class="result-val" id="res-bar">—</div>
+      <div class="result-unit">bar</div>
+    </div>
+    <div class="result-card">
+      <div class="result-name">Vitesse (V)</div>
+      <div class="result-val" id="res-v">—</div>
+      <div class="result-unit">m/s</div>
+    </div>
+    <div class="result-card">
+      <div class="result-name">Gradient de pression</div>
+      <div class="result-val" id="res-grad">—</div>
+      <div class="result-unit">Pa/m</div>
+    </div>
+    <div class="result-card">
+      <div class="result-name">Perte par mètre</div>
+      <div class="result-val" id="res-dhm">—</div>
+      <div class="result-unit">mm/m</div>
+    </div>
+  </div>
+  <div class="warning" id="warn-v">⚠ Vitesse élevée (&gt;3 m/s) — risque érosion et coups de bélier</div>
+  <div class="warning" id="warn-low">⚠ Vitesse très faible (&lt;0.2 m/s) — risque de sédimentation</div>
+  <div class="warning" id="warn-hw">⚠ Hazen-Williams est empirique — valide uniquement eau turbulente (Re &gt; 4000)</div>
+  <div class="loss-visual">
+    <div class="loss-visual-label">Rapport Δh / L</div>
+    <div class="bar-track"><div class="bar-fill" id="loss-bar"></div></div>
+    <div class="bar-labels"><span>0 mm/m</span><span id="bar-mid">—</span><span>≥10 mm/m</span></div>
+  </div>
+</div>
+
+</div><!-- /container -->
+<script>
+// ── Data ─────────────────────────────────────────────────────
+const FLUIDES = {
+  eau_20: {rho:998,   nu:1.004e-6, label:'ρ=998 kg/m³ · ν=1.004×10⁻⁶ m²/s'},
+  eau_10: {rho:999.7, nu:1.307e-6, label:'ρ=999.7 kg/m³ · ν=1.307×10⁻⁶ m²/s'},
+  eau_50: {rho:988,   nu:0.553e-6, label:'ρ=988 kg/m³ · ν=0.553×10⁻⁶ m²/s'},
+  huile:  {rho:870,   nu:46e-6,    label:'ρ=870 kg/m³ · ν=46×10⁻⁶ m²/s'},
+  custom: {rho:998,   nu:1.004e-6, label:'Valeurs personnalisées'}
+};
+const PE_TYPES = {
+  PE63:    {MRS:6.3,  C:1.25, rhoPE:955, label:'σ_ref=5.0 MPa · C=1.25 (MRS 6.3 MPa)'},
+  PE80:    {MRS:8.0,  C:1.25, rhoPE:955, label:'σ_ref=6.4 MPa · C=1.25 (MRS 8.0 MPa)'},
+  PE100:   {MRS:10.0, C:1.25, rhoPE:959, label:'σ_ref=8.0 MPa · C=1.25 (MRS 10.0 MPa)'},
+  PE100RC: {MRS:10.0, C:1.25, rhoPE:959, label:'σ_ref=8.0 MPa · résistant fissuration'}
+};
+const PN_LIST   = [2.5,4,5,6.3,8,10,12.5,16,20,25];
+const STD_SDRS  = [6,7.4,9,11,13.6,17,21,26,33,41];
+
+let mainMethod   = 'darcy';
+let frMethod     = 'colebrook';
+let peActive     = false;
+let selectedPN   = 12.5;
+let currentDi    = null;
+
+// ── Method switching ─────────────────────────────────────────
+const FORMULAS = {
+  darcy:  {f:'Δh = f · (L/D) · V²/(2g)',                              d:'f = facteur friction Darcy | Re=ρVD/μ | V=Q/A'},
+  hazen:  {f:'Δh = 10.67 · L · Q^1.852 / (C^1.852 · D^4.87)',        d:'Q en m³/s · D en m · C = coefficient Hazen-Williams'},
+  manning:{f:'J = (Q·n / (A·Rh^(2/3)))²   →   Δh = J · L',           d:'n=coeff. Manning · Rh=D/4 (section pleine) · V=Q/A'}
+};
+
+function setMainMethod(m) {
+  mainMethod = m;
+  ['darcy','hazen','manning'].forEach(x => document.getElementById('tab-'+x).classList.toggle('active',x===m));
+  document.getElementById('formula-text').textContent = FORMULAS[m].f;
+  document.getElementById('formula-desc').textContent = FORMULAS[m].d;
+  document.getElementById('sub-darcy').style.display        = m==='darcy'   ? '':'none';
+  document.getElementById('roughness-section').style.display= m==='darcy'   ? '':'none';
+  document.getElementById('hw-section').style.display       = m==='hazen'   ? '':'none';
+  document.getElementById('mn-section').style.display       = m==='manning' ? '':'none';
+  const lbl = {darcy:'f',hazen:'C HW',manning:'n'};
+  document.getElementById('coeff-label').textContent = lbl[m];
+  calculate();
+}
+
+function setFriction(m) {
+  frMethod = m;
+  ['colebrook','swamee','haaland','blasius'].forEach(x=>document.getElementById('btn-'+x).classList.toggle('active',x===m));
+  document.getElementById('roughness-section').style.opacity = m==='blasius'?'0.45':'1';
+  calculate();
+}
+
+// ── Friction correlations ────────────────────────────────────
+function colebrookF(Re,er){
+  if(Re<2300)return 64/Re;
+  let f=0.02;
+  for(let i=0;i<100;i++){const fn=1/Math.pow(-2*Math.log10(er/3.7+2.51/(Re*Math.sqrt(f))),2);if(Math.abs(fn-f)<1e-10){f=fn;break;}f=fn;}
+  return f;
+}
+function swameeF(Re,er){return Re<2300?64/Re:0.25/Math.pow(Math.log10(er/3.7+5.74/Math.pow(Re,0.9)),2);}
+function haalandF(Re,er){return Re<2300?64/Re:1/Math.pow(-1.8*Math.log10(Math.pow(er/3.7,1.11)+6.9/Re),2);}
+function blasiusF(Re){return Re<2300?64/Re:0.3164/Math.pow(Re,0.25);}
+
+// ── Fluide ───────────────────────────────────────────────────
+function updateFluide(){
+  const s=document.getElementById('fluide').value,ic=s==='custom';
+  document.getElementById('rho-field').style.display=ic?'':'none';
+  document.getElementById('nu-field').style.display =ic?'':'none';
+  document.getElementById('fluide-info').textContent=ic?'Entrez vos valeurs ci-dessous':FLUIDES[s].label;
+  calculate();
+}
+function getFluide(){
+  const s=document.getElementById('fluide').value;
+  if(s==='custom')return{rho:parseFloat(document.getElementById('rho').value)||998,nu:(parseFloat(document.getElementById('nu').value)||1.004)*1e-6};
+  return FLUIDES[s];
+}
+function setRug(v){document.getElementById('rugosite').value=v;calculate();}
+
+// ── Format ───────────────────────────────────────────────────
+function fmt(n,d=3){
+  if(!isFinite(n)||isNaN(n))return'—';
+  if(Math.abs(n)>=10000)return n.toFixed(0);
+  if(Math.abs(n)>=1000)return n.toFixed(0);
+  if(Math.abs(n)>=10)return n.toFixed(1);
+  return n.toFixed(d);
+}
+
+// ── Calculate ────────────────────────────────────────────────
+function calculate(){
+  const Q_ls=parseFloat(document.getElementById('debit').value);
+  const D_mm=parseFloat(document.getElementById('diametre').value);
+  const L   =parseFloat(document.getElementById('longueur').value);
+  const {rho,nu}=getFluide();
+  const g=9.81;
+  if(!Q_ls||!D_mm||!L)return;
+
+  const Q=Q_ls/1000, D=D_mm/1000;
+  const A=Math.PI*D*D/4, V=Q/A, Rh=D/4;
+
+  let dh,coeffStr;
+  document.getElementById('warn-hw').style.display='none';
+
+  if(mainMethod==='darcy'){
+    const eps=(parseFloat(document.getElementById('rugosite').value)||0.007)/1000;
+    const Re=V*D/nu, er=eps/D;
+    let f;
+    if(Re<2300) f=64/Re;
+    else switch(frMethod){
+      case'swamee': f=swameeF(Re,er);break;
+      case'haaland':f=haalandF(Re,er);break;
+      case'blasius':f=blasiusF(Re);break;
+      default:      f=colebrookF(Re,er);
+    }
+    dh=f*(L/D)*(V*V)/(2*g);
+    coeffStr=f.toFixed(5);
+    document.getElementById('re-display').textContent=Re.toFixed(0);
+    document.getElementById('badge-lam').style.display  =Re<2300?'':'none';
+    document.getElementById('badge-trans').style.display=(Re>=2300&&Re<4000)?'':'none';
+    document.getElementById('badge-turb').style.display =Re>=4000?'':'none';
+    document.getElementById('badge-na').style.display   ='none';
+
+  } else if(mainMethod==='hazen'){
+    const C=parseFloat(document.getElementById('hw-c').value)||150;
+    dh=10.67*L*Math.pow(Q,1.852)/(Math.pow(C,1.852)*Math.pow(D,4.87));
+    coeffStr='C='+C;
+    document.getElementById('re-display').textContent='N/A';
+    document.getElementById('badge-lam').style.display='none';
+    document.getElementById('badge-trans').style.display='none';
+    document.getElementById('badge-turb').style.display='none';
+    document.getElementById('badge-na').style.display='';
+    const Re_hw=V*D/nu;
+    document.getElementById('warn-hw').style.display=Re_hw<4000?'':'none';
+
+  } else { // manning
+    const n=parseFloat(document.getElementById('mn-n').value)||0.009;
+    const J=Math.pow(V*n/Math.pow(Rh,2/3),2);
+    dh=J*L;
+    coeffStr='n='+n;
+    document.getElementById('re-display').textContent='N/A';
+    document.getElementById('badge-lam').style.display='none';
+    document.getElementById('badge-trans').style.display='none';
+    document.getElementById('badge-turb').style.display='none';
+    document.getElementById('badge-na').style.display='';
+  }
+
+  const dP=rho*g*dh, grad=dP/L, dhm=(dh/L)*1000;
+  document.getElementById('f-display').textContent=coeffStr;
+  document.getElementById('res-dh').textContent =fmt(dh)+' m';
+  document.getElementById('res-dp').textContent =fmt(dP/1000,2)+' kPa';
+  document.getElementById('res-bar').textContent=fmt(dP/1e5,4)+' bar';
+  document.getElementById('res-v').textContent  =fmt(V)+' m/s';
+  document.getElementById('res-grad').textContent=fmt(grad)+' Pa/m';
+  document.getElementById('res-dhm').textContent=fmt(dhm,2)+' mm/m';
+  document.getElementById('warn-v').style.display  =V>3?'':'none';
+  document.getElementById('warn-low').style.display=V<0.2?'':'none';
+  const pct=Math.min(dhm/10*100,100);
+  document.getElementById('loss-bar').style.width=pct+'%';
+  document.getElementById('bar-mid').textContent=fmt(dhm,2)+' mm/m';
+}
+
+// ── PE section ───────────────────────────────────────────────
+function buildPN(){
+  const grid=document.getElementById('pn-grid');
+  grid.innerHTML='';
+  PN_LIST.forEach(pn=>{
+    const b=document.createElement('button');
+    b.className='pn-btn'+(pn===selectedPN?' active':'');
+    b.textContent='PN '+pn;
+    b.onclick=()=>{selectedPN=pn;buildPN();updatePE();};
+    grid.appendChild(b);
+  });
+}
+
+function togglePE(){
+  peActive=!peActive;
+  document.getElementById('pe-body').style.display=peActive?'':'none';
+  document.getElementById('pe-icon').classList.toggle('open',peActive);
+  const badge=document.getElementById('pe-badge');
+  badge.textContent=peActive?'Actif':'Activer';
+  badge.style.background=peActive?'rgba(0,212,255,0.15)':'transparent';
+  if(peActive){buildPN();updatePE();}
+}
+
+function updatePE(){
+  const key=document.getElementById('pe-type').value;
+  const dn=parseFloat(document.getElementById('pe-dn').value);
+  const {MRS,C,rhoPE,label}=PE_TYPES[key];
+  const sigma_ref=MRS/C; // MPa
+
+  // SDR = 2*sigma_ref / PN_MPa + 1    (PN in MPa = selectedPN/10)
+  const PN_MPa=selectedPN/10;
+  const sdr_th=(2*sigma_ref)/PN_MPa+1;
+
+  // Snap to nearest standard SDR
+  const sdr=STD_SDRS.reduce((p,c)=>Math.abs(c-sdr_th)<Math.abs(p-sdr_th)?c:p);
+
+  // Wall thickness per ISO 4427: e = DN/SDR, min 1mm, rounded up to 0.1mm
+  const e=Math.max(1.0, Math.ceil((dn/sdr)*10)/10);
+
+  const di=dn-2*e;
+  const PN_adm=(20*sigma_ref)/(sdr-1); // bar
+
+  const area=Math.PI*di*di/4;
+  const Asec=(Math.PI/4)*(dn*dn-di*di)/1e6; // m²
+  const masse=Asec*rhoPE;
+
+  currentDi=di;
+
+  document.getElementById('pe-type-info').textContent=label;
+  document.getElementById('pe-sdr-info').textContent=
+    'PN '+selectedPN+' bar → SDR théorique: '+sdr_th.toFixed(2)+' → SDR normalisé: '+sdr;
+  document.getElementById('pe-sdr-val').textContent='SDR '+sdr;
+  document.getElementById('pe-e').textContent=e.toFixed(1)+' mm';
+  document.getElementById('pe-di').textContent=di.toFixed(1)+' mm';
+  document.getElementById('pe-area').textContent=area.toFixed(0)+' mm²';
+  document.getElementById('pe-pn-adm').textContent='PN '+PN_adm.toFixed(1)+' bar';
+  document.getElementById('pe-masse').textContent=masse.toFixed(3)+' kg/m';
+}
+
+function applyPE(){
+  if(currentDi===null)return;
+  const peKey=document.getElementById('pe-type').value;
+  const dn=document.getElementById('pe-dn').value;
+  document.getElementById('diametre').value=currentDi.toFixed(1);
+  document.getElementById('di-source').textContent=
+    '← Di='+currentDi.toFixed(1)+'mm issu PE '+dn+' '+peKey+' PN'+selectedPN;
+  // Set matching roughness/coeff
+  if(mainMethod==='darcy')    setRug('0.007');
+  else if(mainMethod==='hazen'){document.getElementById('hw-c').value='150';}
+  else                         {document.getElementById('mn-n').value='0.009';}
+  calculate();
+  const btn=document.getElementById('apply-btn');
+  const orig=btn.textContent;
+  btn.textContent='✓ Di = '+currentDi.toFixed(1)+' mm appliqué';
+  btn.style.background='rgba(0,255,157,0.25)';
+  setTimeout(()=>{btn.textContent=orig;btn.style.background='rgba(0,255,157,0.1)';},2500);
+}
+
+// ── Init ─────────────────────────────────────────────────────
+updateFluide();
+setMainMethod('darcy');
+calculate();
+
+// ══════════════════════════════════════════════════════════════
+//  PWA — Enregistrement du Service Worker + Install banner
+// ══════════════════════════════════════════════════════════════
+
+// Indicateur hors-ligne
+function showOfflineBanner(show) {
+  let b = document.getElementById('offline-banner');
+  if (!b) {
+    b = document.createElement('div');
+    b.id = 'offline-banner';
+    b.style.cssText = `
+      position:fixed; bottom:0; left:0; right:0; z-index:9999;
+      background:#ff6b35; color:#fff; text-align:center;
+      font-family:'Share Tech Mono',monospace; font-size:12px;
+      letter-spacing:2px; padding:10px; display:none;
+    `;
+    b.textContent = '📡 MODE HORS-LIGNE — Calculs disponibles sans internet';
+    document.body.appendChild(b);
+  }
+  b.style.display = show ? 'block' : 'none';
+}
+window.addEventListener('online',  () => showOfflineBanner(false));
+window.addEventListener('offline', () => showOfflineBanner(true));
+if (!navigator.onLine) showOfflineBanner(true);
+
+// Bouton d'installation (Android)
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+
+  // Créer le bouton d'installation
+  const btn = document.createElement('div');
+  btn.id = 'install-btn';
+  btn.innerHTML = `
+    <div style="
+      position:fixed; top:16px; right:16px; z-index:9998;
+      background:#0f1624; border:1px solid #00d4ff;
+      padding:10px 16px; cursor:pointer;
+      font-family:'Share Tech Mono',monospace; font-size:11px;
+      letter-spacing:2px; color:#00d4ff; text-transform:uppercase;
+      box-shadow:0 0 20px rgba(0,212,255,0.3); animation:fadeDown 0.5s ease;
+    " onclick="installApp()">
+      ⬇ Installer l'application
+    </div>
+  `;
+  document.body.appendChild(btn);
+});
+
+async function installApp() {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  const { outcome } = await deferredPrompt.userChoice;
+  console.log('Installation:', outcome);
+  deferredPrompt = null;
+  const btn = document.getElementById('install-btn');
+  if (btn) btn.remove();
+}
+
+window.addEventListener('appinstalled', () => {
+  console.log('[PWA] Application installée !');
+  const btn = document.getElementById('install-btn');
+  if (btn) btn.remove();
+});
+
+// Enregistrement du Service Worker
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js')
+      .then(reg => console.log('[PWA] Service Worker enregistré:', reg.scope))
+      .catch(err => console.warn('[PWA] Erreur SW:', err));
+  });
+}
+</script>
+</body>
+</html>
